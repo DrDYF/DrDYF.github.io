@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
-  <title>Q1 五车调度回放</title>
+  <title>Crane Schedule</title>
   <style>
     :root {
       color-scheme: light;
@@ -57,6 +57,12 @@
     }
     button > svg { width: 17px; height: 17px; flex: none; }
     [hidden] { display: none !important; }
+    body:not([data-model="Q2"]) :is(#provenance, #run-counts, .scope, #track-direction, #jump-form) {
+      display: none;
+    }
+    body:not([data-model="Q2"]) :is(#empty-route-readout, #wait-readout, #grid-end-readout, #heat-readout, #mixed-cargo-legend, #cargo-counts) {
+      display: none;
+    }
     select { padding: 0 9px; min-width: 0; }
 
     .shell { width: min(100%, 1520px); margin: 0 auto; padding-inline: 28px; }
@@ -104,6 +110,33 @@
     }
     #date-select { width: 130px; }
     #crane-select { width: min(218px, 70vw); }
+    .q2-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 18px;
+      align-items: center;
+      padding: 0 0 12px;
+    }
+    .q2-controls label { display: flex; align-items: center; gap: 8px; color: var(--muted); flex-wrap: wrap; }
+    #processing-case { min-width: 150px; }
+    #gear-event-select { max-width: min(340px, 78vw); }
+    #fault-event-select { max-width: min(340px, 65vw); }
+    .fault-notice { color: #972936; font-weight: 650; overflow-wrap: anywhere; }
+    .station[data-fault="true"] rect { stroke: #aa2638 !important; stroke-width: 2.5 !important; stroke-dasharray: 4 2; }
+    .swatch.fault { background: repeating-linear-gradient(135deg, #aa2638 0 2px, #ffebee 2px 4px); }
+    .markers .fault-mark { background: #aa2638; min-width: 3px; width: var(--width); opacity: 0.9; }
+    body[data-model="Q3"] :is(#provenance, .scope, #wait-readout):not([hidden]) { display: revert; }
+    body[data-model="Q3"] .scope:not([hidden]) { display: inline-flex; }
+    .q2-live-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-block: 1px solid var(--border); margin-bottom: 12px; background: var(--paper); }
+    .q2-live-cell { min-width: 0; display: grid; gap: 2px; padding: 9px 12px; border-right: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+    .q2-live-cell:last-child { border-right: 0; }
+    .q2-live-cell strong { font-size: 13px; }
+    .q2-live-cell span { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+    .q2-live-cell[data-low="true"] { box-shadow: inset 0 3px 0 var(--gold); }
+    @media (max-width: 700px) {
+      .q2-live-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .q2-live-cell { border-bottom: 1px solid var(--border); }
+    }
 
     .workspace {
       display: grid;
@@ -150,9 +183,12 @@
     .station[data-cargo="heavy"] rect { fill: #ffd9be; stroke: #a84b1a; }
     .station[data-cargo="empty"] rect { fill: #cde9f3; stroke: #246e89; }
     .station[data-cargo="mixed"] rect { fill: #e7d8f0; stroke: #785596; }
+    body:not([data-model="Q2"]) .station rect { stroke: #000; stroke-width: 1.5; }
     .station[data-cargo="heavy"] circle { fill: #a84b1a; }
     .station[data-cargo="empty"] circle { fill: #246e89; }
     .station[data-cargo="mixed"] circle { fill: #785596; }
+    body:not([data-model="Q2"]) .station[data-cargo="mixed"] rect { fill: url(#mixed-cargo-fill); }
+    body:not([data-model="Q2"]) .station[data-cargo="mixed"] circle { fill: url(#mixed-cargo-dot); }
     .bridge {
       color: #798991;
       --bridge-fill: #f1f4f3;
@@ -410,7 +446,7 @@
   <header class="masthead">
     <div class="shell">
       <div>
-        <h1>Q1 五车调度回放</h1>
+        <h1>Crane Schedule</h1>
         <p class="provenance" id="provenance">时空网络与冲突图 · EF 跨米制坐标</p>
       </div>
       <p class="counts" id="run-counts" hidden>
@@ -423,27 +459,57 @@
     </div>
   </header>
   <main class="shell">
-    <noscript><p>请启用 JavaScript 后打开回放。</p></noscript>
-    <p id="unavailable" hidden role="alert">此文件没有有效的 Q1 回放数据。</p>
+    <noscript><p>Enable JavaScript to open the replay.</p></noscript>
+    <p id="unavailable" hidden role="alert">No valid replay data.</p>
     <div id="replay-app" hidden>
-      <div class="filters" aria-label="回放范围与行车">
+      <div class="filters" aria-label="Replay range and crane selection">
         <div class="scope" role="group" aria-label="回放范围">
           <button type="button" id="scope-all" aria-pressed="true">全程回放</button>
           <button type="button" id="scope-day" aria-pressed="false">整日回放</button>
           <button type="button" id="scope-clip" aria-pressed="false">开场片段</button>
         </div>
-        <label for="date-select">日期 <select id="date-select"></select></label>
-        <label for="crane-select">行车 <select id="crane-select"></select></label>
+        <label for="date-select">Date <select id="date-select"></select></label>
+        <label for="crane-select">Crane <select id="crane-select"></select></label>
       </div>
+      <div class="q2-controls" id="q2-controls" hidden>
+        <label for="processing-case" id="processing-case-label">工位处理情景
+          <select id="processing-case">
+            <option value="min">最短处理时间</option>
+            <option value="mean" selected>平均处理时间</option>
+            <option value="max">最长处理时间</option>
+          </select>
+        </label>
+        <label for="gear-event-select">低档运动
+          <select id="gear-event-select"></select>
+        </label>
+        <button type="button" id="jump-gear-event">跳转</button>
+        <span class="orientation" id="q2-gap-readout"></span>
+      </div>
+      <div class="q2-controls" id="q3-controls" hidden>
+        <label for="fault-event-select">故障区间 <select id="fault-event-select"></select></label>
+        <button type="button" id="jump-fault">跳到故障</button>
+        <span class="fault-notice" id="active-faults"></span>
+      </div>
+      <div class="q2-live-grid" id="q2-live-grid" aria-label="五车实时运动状态" hidden></div>
 
       <div class="workspace">
         <figure class="scene" aria-labelledby="scene-title">
           <figcaption class="section-title">
-            <h2 id="scene-title">轨道俯视图</h2>
-            <span class="orientation">西 ← 轨道方向 → 东</span>
+            <h2 id="scene-title">Overhead View</h2>
+            <span class="orientation" id="track-direction">西 ← 轨道方向 → 东</span>
           </figcaption>
           <svg id="rail-scene" xmlns="http://www.w3.org/2000/svg" aria-labelledby="rail-title">
-            <title id="rail-title">E、F 轨道、工位和五台行车</title>
+            <title id="rail-title">Tracks E and F, stations, and five cranes</title>
+            <defs>
+              <linearGradient id="mixed-cargo-fill">
+                <stop offset="50%" stop-color="#ffd9be"/>
+                <stop offset="50%" stop-color="#cde9f3"/>
+              </linearGradient>
+              <linearGradient id="mixed-cargo-dot">
+                <stop offset="50%" stop-color="#a84b1a"/>
+                <stop offset="50%" stop-color="#246e89"/>
+              </linearGradient>
+            </defs>
             <g id="rail-structure" aria-hidden="true"></g>
             <g id="station-nodes" aria-hidden="true"></g>
             <line id="move-guide" class="move-guide" aria-hidden="true" visibility="hidden"/>
@@ -456,31 +522,32 @@
             <li><i class="swatch return" aria-hidden="true"></i>空包回运</li>
             <li><i class="swatch pickup" aria-hidden="true"></i>拿包 / 放包</li>
           </ul>
-          <ul class="legend" aria-label="物品状态图例" id="cargo-legend" hidden>
-            <li><i class="swatch cargo-none" aria-hidden="true"></i>无物品</li>
-            <li><i class="swatch cargo-heavy" aria-hidden="true"></i>重包</li>
-            <li><i class="swatch cargo-empty" aria-hidden="true"></i>空包</li>
-            <li><i class="swatch cargo-mixed" aria-hidden="true"></i>工位重空包并存</li>
+          <ul class="legend" aria-label="Load status legend" id="cargo-legend" hidden>
+            <li><i class="swatch cargo-none" aria-hidden="true"></i>No load</li>
+            <li><i class="swatch cargo-heavy" aria-hidden="true"></i>Full ladle</li>
+            <li><i class="swatch cargo-empty" aria-hidden="true"></i>Empty ladle</li>
+            <li id="mixed-cargo-legend"><i class="swatch cargo-mixed" aria-hidden="true"></i>工位重空包并存</li>
+            <li id="fault-legend" hidden><i class="swatch fault" aria-hidden="true"></i>工位停用</li>
             <li id="cargo-counts"></li>
           </ul>
         </figure>
 
-        <section class="transport" aria-label="播放控制">
+        <section class="transport" aria-label="Playback controls">
           <div class="transport-top">
             <div class="transport-controls">
               <div class="controls-group">
-                <button type="button" id="prev-task" class="icon-button" title="上一动作" aria-label="上一动作">
+                <button type="button" id="prev-task" class="icon-button" title="Previous action" aria-label="Previous action">
                   <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-back"/></svg>
                 </button>
-                <button type="button" id="play-toggle" class="primary" aria-label="播放">
+                <button type="button" id="play-toggle" class="primary" aria-label="Play">
                   <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use id="play-icon" href="#icon-play"/></svg>
-                  <span id="play-text">播放</span>
+                  <span id="play-text">Play</span>
                 </button>
-                <button type="button" id="next-task" class="icon-button" title="下一动作" aria-label="下一动作">
+                <button type="button" id="next-task" class="icon-button" title="Next action" aria-label="Next action">
                   <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-forward"/></svg>
                 </button>
               </div>
-              <label for="speed-select" class="rate">倍速
+              <label for="speed-select" class="rate">Speed
                 <select id="speed-select">
                   <option value="0.5">0.5×</option>
                   <option value="1">1×</option>
@@ -492,14 +559,14 @@
                   <option value="600">600×</option>
                 </select>
               </label>
-              <label class="skip-wait" title="仅跳过五车均停留的长间隔">
-                <input type="checkbox" id="skip-wait" checked>跳过长等待
+              <label class="skip-wait" title="Skip long intervals when all five cranes are idle">
+                <input type="checkbox" id="skip-wait" checked>Skip long waits
               </label>
             </div>
-            <time id="replay-clock" class="clock" aria-label="当前调度时间"></time>
+            <time id="replay-clock" class="clock" aria-label="Current schedule time"></time>
           </div>
           <div class="timeline">
-            <label class="sr-only" for="seek">调度时间轴</label>
+            <label class="sr-only" for="seek">Schedule timeline</label>
             <input id="seek" type="range" min="0" max="1" step="0.01" value="0">
             <div id="task-marks" class="markers" aria-hidden="true"></div>
             <div id="time-ticks" class="ticks" aria-hidden="true"></div>
@@ -507,36 +574,43 @@
         </section>
 
         <aside class="details" aria-labelledby="detail-title">
-          <div class="section-title"><h2 id="detail-title">行车详情</h2></div>
+          <div class="section-title"><h2 id="detail-title">Crane Details</h2></div>
           <div class="detail-body">
             <div class="detail-top">
               <strong id="detail-crane"></strong>
               <span id="phase-state"></span>
             </div>
             <dl class="readout">
-              <div><dt>吊运 / 空驶</dt><dd id="crane-assignments"></dd></div>
-              <div><dt>当前位置</dt><dd id="crane-position"></dd></div>
-              <div id="cargo-readout" hidden><dt>车上物品</dt><dd id="cargo-state"></dd></div>
-              <div><dt>本趟任务</dt><dd id="task-order"></dd></div>
-              <div><dt>炉号</dt><dd id="task-heat"></dd></div>
-              <div><dt>空驶路线</dt><dd id="empty-route" class="route"></dd></div>
-              <div><dt>吊运路线</dt><dd id="task-route" class="route"></dd></div>
-              <div><dt>开始拿包</dt><dd id="task-pickup"></dd></div>
-              <div id="service-readout" hidden><dt>工位处理</dt><dd id="task-processing"></dd></div>
+              <div><dt id="crane-assignments-label">Lifts</dt><dd id="crane-assignments"></dd></div>
+              <div><dt>Position</dt><dd id="crane-position"></dd></div>
+              <div class="q2-detail" hidden><dt>运动阶段</dt><dd id="motion-phase"></dd></div>
+              <div class="q2-detail" hidden><dt>实时速度</dt><dd id="motion-speed"></dd></div>
+              <div class="q2-detail" hidden><dt>实时加速度</dt><dd id="motion-accel"></dd></div>
+              <div class="q2-detail" hidden><dt>档位 / 上限</dt><dd id="motion-gear"></dd></div>
+              <div class="q2-detail" hidden><dt>车型满档速度</dt><dd id="motion-max"></dd></div>
+              <div id="cargo-readout" hidden><dt>Load</dt><dd id="cargo-state"></dd></div>
+              <div><dt>Current trip</dt><dd id="task-order"></dd></div>
+              <div id="heat-readout"><dt>炉号</dt><dd id="task-heat"></dd></div>
+              <div id="empty-route-readout"><dt>空驶路线</dt><dd id="empty-route" class="route"></dd></div>
+              <div><dt>Lift route</dt><dd id="task-route" class="route"></dd></div>
+              <div><dt>Pickup start</dt><dd id="task-pickup"></dd></div>
+              <div id="service-readout" hidden><dt>Processing</dt><dd id="task-processing"></dd></div>
+              <div class="q2-detail" hidden><dt>处理时间区间</dt><dd id="task-processing-bounds"></dd></div>
+              <div id="fault-pause-readout" hidden><dt>故障暂停</dt><dd id="task-fault-pause"></dd></div>
               <div id="wait-readout" hidden><dt>额外等待</dt><dd id="task-wait"></dd></div>
-              <div><dt>模型到位</dt><dd id="task-arrival"></dd></div>
-              <div><dt>放包完成</dt><dd id="task-drop"></dd></div>
-              <div><dt>网格结束</dt><dd id="task-end"></dd></div>
+              <div><dt id="task-arrival-label">Arrival time</dt><dd id="task-arrival"></dd></div>
+              <div><dt>Drop-off complete</dt><dd id="task-drop"></dd></div>
+              <div id="grid-end-readout"><dt>网格结束</dt><dd id="task-end"></dd></div>
             </dl>
             <div class="following">
-              <span>下一趟</span>
+              <span>Next trip</span>
               <strong id="following-task"></strong>
               <time id="following-time"></time>
             </div>
             <form id="jump-form" class="jump">
               <label for="trip-number">车内趟次</label>
               <input id="trip-number" type="number" inputmode="numeric" min="1" step="1" required>
-              <button id="jump-task" type="submit" title="跳到指定趟次开始拿包的时刻">跳转</button>
+              <button id="jump-task" type="submit" title="跳到指定趟次Pickup start的时刻">跳转</button>
               <button id="jump-return" type="button" hidden>首趟空包</button>
             </form>
           </div>
@@ -557,12 +631,25 @@
         $("unavailable").hidden = false;
         return;
       }
+      const q3 = data.model === "Q3";
+      const q2 = data.model === "Q2" || q3;
+      const english = document.documentElement.lang === "en";
+      const stationName = name => english
+        ? name.replace(/^(\d+)#倒渣位$/, "Slag Bay $1").replace(/^翻渣\/渡车$/, "Slag / Transfer Car")
+        : name;
+      if (q2) document.body.dataset.model = data.model;
+      let processingCase = "mean";
+      const caseIndex = {min: 0, mean: 1, max: 2};
+      const phaseNames = {accelerate: "加速", cruise: "匀速", brake: "减速", pickup: "拿包",
+        drop: "放包", grid: "对齐等待", wait: "等待", idle: "结束"};
+      const liveCells = new Map();
 
       const dayLength = 86400;
       const epsilon = 0.000001;
       const longWait = 30;
       const svgNamespace = "http://www.w3.org/2000/svg";
       const [globalStart, globalEnd] = data.range;
+      const faults = (data.fault_events ?? []).filter(e => e.end > globalStart && e.start < globalEnd);
       const stationsAt = new Map();
       for (const station of data.stations) {
         const names = stationsAt.get(station.x) ?? [];
@@ -575,8 +662,11 @@
       const coordinates = [...[...data.stations, ...data.cranes].map(mark => mark.x), ...(data.bounds ?? [])];
       const firstX = Math.min(...coordinates);
       const lastX = Math.max(...coordinates);
-      const formatNumber = new Intl.NumberFormat("zh-CN");
-      const states = { wait: "等待", empty: "空驶", grid: "网格对齐",
+      const formatNumber = new Intl.NumberFormat(english ? "en-US" : "zh-CN");
+      const states = english
+        ? {wait: "Waiting", empty: "Traveling empty", grid: "Waiting", pickup: "Picking up",
+           loaded: "Carrying", drop: "Setting down", idle: "Replay ended"}
+        : { wait: "等待", empty: "空驶", grid: q2 ? "网格对齐" : "等待",
         pickup: "拿包", loaded: "载运", drop: "放包", idle: "已到回放终点" };
       const activity = new Set(["empty", "pickup", "loaded", "drop"]);
       const firstCrane = data.cranes.find(crane => crane.segments[0]?.[4] === "empty") ?? data.cranes[0];
@@ -602,6 +692,9 @@
         // 只有五车全部静止且均未拿放包时才能跳过等待。
         const ranges = cranes.flatMap(crane => crane.segments
           .filter(segment => activity.has(segment[4])).map(segment => segment.slice(0, 2)));
+        for (const {start, end} of faults) {
+          ranges.push([start, start + 1], [end, end + 1]);
+        }
         ranges.sort((a, b) => a[0] - b[0]);
         const result = [];
         for (const [start, end] of ranges) {
@@ -665,9 +758,14 @@
       function stateAt(crane, moment) {
         // 半开区间保证前一段结束的同一刻，不会覆盖恰好开始的新动作。
         const index = bound(crane.segments, moment, 0, true) - 1;
-        if (index < 0) return { x: crane.x, phase: "idle", index: -1 };
-        const [start, end, x0, x1, phase, taskIndex] = crane.segments[index];
-        if (moment >= end) return { x: x1, phase: "idle", index: -1 };
+        if (index < 0) return { x: crane.x, phase: "idle", index: -1, v: 0, a: 0, gear: "none", motion: "idle" };
+        const [start, end, x0, x1, phase, taskIndex, v, a, motion, gear, edgeFrom, edgeTo] = crane.segments[index];
+        if (moment >= end) return { x: x1, phase: "idle", index: -1, v: 0, a: 0, gear: "none", motion: "idle" };
+        if (q2) {
+          const dt = moment - start;
+          return { x: x0 + v * dt + 0.5 * a * dt * dt, phase, index: taskIndex, x0: edgeFrom, x1: edgeTo,
+            v: v + a * dt, a, motion, gear };
+        }
         const fraction = end === start ? 1 : (moment - start) / (end - start);
         return { x: x0 + (x1 - x0) * fraction, phase, index: taskIndex, x0, x1 };
       }
@@ -678,26 +776,31 @@
       }
 
       function facilityAt(station, moment) {
-        const timeline = data.facility_timelines[station] ?? [];
+        const timeline = (q2 && !q3 ? data.facility_scenarios[processingCase] : data.facility_timelines)[station] ?? [];
         const index = bound(timeline, moment, 0, true) - 1;
         return index < 0 ? [0, 0, 0] : timeline[index].slice(1);
       }
 
       function paintFacilities(carried) {
         if (!data.matrix_plan) return;
+        const activeFaults = new Set(faults.filter(e => e.start <= now && now < e.end).map(e => e.station));
         let material = 0, processing = 0;
         for (const station of data.stations) {
           const [heavy, empty, active] = facilityAt(station.id, now);
           const group = stationNodes.get(station.id);
+          const off = activeFaults.has(station.id);
           material += heavy + empty;
-          processing += active;
+          if (!off) processing += active;
           if (!group) continue;
+          if (q3) group.dataset.fault = String(off);
           group.dataset.cargo = heavy && empty ? "mixed" : heavy ? "heavy" : empty ? "empty" : "none";
           group.dataset.materialCount = String(heavy + empty);
           group.dataset.processingCount = String(active);
           group.querySelector("title").textContent =
-            `${station.id} · ${station.x} m · 重包 ${heavy} / 空包 ${empty} / 处理中 ${active}`;
+            english ? `${stationName(station.id)} · ${station.x} m · Full ${heavy} / Empty ${empty} / Processing ${active}`
+              : `${station.id} · ${station.x} m · 重包 ${heavy} / 空包 ${empty} / ${off ? "停用，待处理" : "处理中"} ${active}`;
         }
+        if (q3) setText("active-faults", activeFaults.size ? `停用：${[...activeFaults].join("、")}` : "当前无工位故障");
         setText("cargo-counts", `工位持包 ${material} · 处理中 ${processing} · 车上 ${carried}`);
       }
 
@@ -723,7 +826,7 @@
             element("line", { x1: left - 10, x2: right + 10, y1: y, y2: y, class: "rail" }),
             element("line", { x1: left - 10, x2: left - 10, y1: y - 4, y2: y + 4, class: "rail-end" }),
             element("line", { x1: right + 10, x2: right + 10, y1: y - 4, y2: y + 4, class: "rail-end" }),
-            element("text", { x: 7, y: y + 4, class: "rail-label" }, compact ? name : `${name} 轨`));
+            element("text", { x: 7, y: y + 4, class: "rail-label" }, compact || english ? name : `${name} 轨`));
         }
 
         const stationLayer = $("station-nodes");
@@ -736,7 +839,8 @@
           const upper = station.side === "E";
           const y = upper ? e : f;
           const x = mapX(station.x);
-          const text = station.aliases?.length ? `${id} / 渡车交接` : id;
+          const text = station.aliases?.length
+            ? `${stationName(id)} / ${english ? "Transfer" : "渡车交接"}` : stationName(id);
           const span = Math.ceil(measure?.measureText(text).width ?? text.length * 9) + 12;
           const tagX = Math.min(width - span / 2 - 4, Math.max(span / 2 + 4, x));
           const rows = rowEnds[upper ? "E" : "F"];
@@ -750,7 +854,7 @@
           group.append(element("title", {}, `${text} · ${station.x} m`),
             element("line", { x1: x, x2: tagX, y1: y + (upper ? -4 : 4), y2: tagY }),
             element("circle", { cx: x, cy: y + (upper ? -4 : 4), r: 2.1 }),
-            element("rect", { x: tagX - span / 2, y: tagY - 10, width: span, height: 20, rx: 3 }),
+            element("rect", { x: tagX - span / 2, y: tagY - 10, width: span, height: 20, rx: q2 ? 3 : 0 }),
             element("text", { x: tagX, y: tagY + 4, "text-anchor": "middle" }, text));
           stationLayer.append(group);
           stationNodes.set(id, group);
@@ -763,7 +867,7 @@
         const wheel = Math.max(2, Math.min(8, scale * 0.6));
         for (const [index, crane] of data.cranes.entries()) {
           const group = element("g", { class: "bridge", role: "button", tabindex: 0,
-            "aria-label": `高亮 ${crane.id} 行车`, "data-crane": crane.id });
+            "aria-label": english ? `Select crane ${crane.id}` : `高亮 ${crane.id} 行车`, "data-crane": crane.id });
           const middle = e + 18 + index * (f - e - 36) / Math.max(1, data.cranes.length - 1);
           const shortId = compact ? `${crane.id.split("#")[0]}#` : crane.id;
           group.append(element("title", {}, crane.id),
@@ -814,18 +918,35 @@
         if (active.phase === "loaded") phaseText = task?.kind === "heavy" ? "重载吊运" : "空包吊运";
         if (ferry && active.phase === "pickup") phaseText = "翻渣后拿空包";
         if (ferry && active.phase === "drop") phaseText = "放上渡车";
+        if (english && active.phase === "loaded") phaseText = task?.kind === "heavy" ? "Carrying full ladle" : "Carrying empty ladle";
+        if (english && ferry && active.phase === "pickup") phaseText = "Picking up empty ladle";
+        if (english && ferry && active.phase === "drop") phaseText = "Setting down on transfer car";
         setText("phase-state", phaseText);
         setText("crane-position", `${active.x.toFixed(2)} m`);
-        setText("task-order", task ? `第 ${active.index + 1} 趟 · ${task.id}` : "—");
+        setText("task-order", task ? (english ? `Trip ${active.index + 1}` : `第 ${active.index + 1} 趟${q2 ? ` · ${task.id}` : ""}`) : "—");
         setText("task-heat", task?.heat || "—");
         setText("task-route", ferry ? "翻渣位 → 同位渡车" : task
           ? `${task.origin} → ${slag ? "翻渣位" : task.destination}` : "—");
+        if (english && task) setText("task-route", `${stationName(task.origin)} → ${stationName(task.destination)}`);
         setText("task-pickup", task ? compactTime(task.pickup) : "—");
         if (data.matrix_plan) {
           const cargo = cargoAt(task, now);
-          setText("cargo-state", {none: "无物品", heavy: "重包", empty: "空包"}[cargo]);
-          setText("task-processing", task ? `${Math.round(task.processing_s)} s` : "—");
-          setText("task-wait", task ? `${Math.round(task.queue_s * 10) / 10} s` : "—");
+          setText("cargo-state", (english ? {none: "No load", heavy: "Full ladle", empty: "Empty ladle"}
+            : {none: "无物品", heavy: "重包", empty: "空包"})[cargo]);
+          const processing = q2 && !q3 ? task?.processing_bounds[caseIndex[processingCase]] : task?.processing_s;
+          const queue = q2 && !q3 ? task?.queue_bounds[caseIndex[processingCase]] : task?.queue_s;
+          setText("task-processing", task ? `${Number(processing.toFixed(1))} s` : "—");
+          setText("task-wait", task ? `${Math.round(queue * 10) / 10} s` : "—");
+        }
+        if (q2) {
+          const limit = active.gear === "none" ? 0 : selected.max_speed * parseFloat(active.gear) / 100;
+          setText("motion-phase", phaseNames[active.motion] ?? "—");
+          setText("motion-speed", `${Math.abs(active.v).toFixed(3)} m/s`);
+          setText("motion-accel", `${active.a.toFixed(2)} m/s²`);
+          setText("motion-gear", active.gear === "none" ? "—" : `${active.gear} / ${limit.toFixed(4)} m/s`);
+          setText("motion-max", `${selected.max_speed.toFixed(3)} m/s`);
+          setText("task-processing-bounds", task ? `${task.processing_bounds[0].toFixed(1)}–${task.processing_bounds.at(-1).toFixed(1)} s` : "—");
+          if (q3) setText("task-fault-pause", task ? `${task.fault_pause.toFixed(1)} s` : "—");
         }
         setText("task-arrival", task ? compactTime(task.arrive) : "—");
         setText("task-drop", task ? compactTime(task.finish) : "—");
@@ -835,9 +956,10 @@
         const followingIndex = task ? active.index + 1 : bound(selected.tasks, now, "pickup", true);
         const following = selected.tasks[followingIndex];
         setText("following-task", following
-          ? `第 ${followingIndex + 1} 趟 · ${following.origin} → ${following.destination}`
-          : "无后续已派任务");
-        setText("following-time", following ? `${compactTime(following.pickup)} 拿包 · ${following.heat}` : "");
+          ? (english ? `Trip ${followingIndex + 1} · ${stationName(following.origin)} → ${stationName(following.destination)}`
+            : `第 ${followingIndex + 1} 趟 · ${following.origin} → ${following.destination}`)
+          : (english ? "No further trips" : "无后续已派任务"));
+        setText("following-time", following ? `${compactTime(following.pickup)} ${english ? "pickup" : "拿包"}${q2 ? ` · ${following.heat}` : ""}` : "");
 
         previousTarget = selectedMoves[bound(selectedMoves, now - epsilon, 0) - 1]?.[0];
         nextTarget = selectedMoves[bound(selectedMoves, now + epsilon, 0, true)]?.[0];
@@ -858,6 +980,14 @@
         let active, carried = 0;
         for (const crane of data.cranes) {
           const state = stateAt(crane, now);
+          if (q2) {
+            const cell = liveCells.get(crane.id);
+            if (cell) {
+              const motion = cell.querySelector("span");
+              motion.textContent = `${phaseNames[state.motion]} · ${Math.abs(state.v).toFixed(3)} m/s · ${state.gear === "none" ? "—" : state.gear}`;
+              cell.dataset.low = String(state.gear !== "100%" && state.gear !== "none");
+            }
+          }
           if (crane === selected) active = state;
           const node = bridges.get(crane.id);
           if (!node) continue;
@@ -898,6 +1028,15 @@
           mark.style.setProperty("--mark", `${(t - scopeStart) / (scopeEnd - scopeStart) * 100}%`);
           marks.append(mark);
         }
+        for (const fault of faults) {
+          const a = Math.max(fault.start, scopeStart), b = Math.min(fault.end, scopeEnd);
+          if (a >= b) continue;
+          const mark = document.createElement("span");
+          mark.className = "fault-mark";
+          mark.style.setProperty("--mark", `${100 * (a - scopeStart) / (scopeEnd - scopeStart)}%`);
+          mark.style.setProperty("--width", `${100 * (b - a) / (scopeEnd - scopeStart)}%`);
+          marks.append(mark);
+        }
         strip.replaceChildren(marks);
       }
 
@@ -925,8 +1064,8 @@
         setPlaying(false);
         mode = nextMode;
         if (nextMode === "clip") {
-          scopeStart = globalStart;
-          scopeEnd = Math.min(globalEnd, globalStart + data.slot * (data.plan_only ? 3 : 1));
+          scopeStart = q2 ? data.clip_start : globalStart;
+          scopeEnd = Math.min(globalEnd, scopeStart + (q2 ? data.clip_seconds : data.slot * (data.plan_only ? 3 : 1)));
           day = dayIndex(scopeStart);
         } else if (nextMode === "all") {
           scopeStart = globalStart;
@@ -946,8 +1085,10 @@
         selected = craneById.get(id);
         $("crane-select").value = id;
         setText("detail-crane", `${id} ${selected.group === "small" ? "小车" : "大车"}`);
-        const emptyCount = selected.segments.filter(segment => segment[4] === "empty").length;
-        setText("crane-assignments", `${formatNumber.format(selected.tasks.length)} 趟 / ${formatNumber.format(emptyCount)} 段`);
+        if (english) setText("detail-crane", `${id} · ${selected.group === "small" ? "150 t crane" : "450 t crane"}`);
+        const emptyCount = q2 ? selected.empty_edges : selected.segments.filter(segment => segment[4] === "empty").length;
+        setText("crane-assignments", english ? formatNumber.format(selected.tasks.length)
+          : `${formatNumber.format(selected.tasks.length)} 趟${q2 ? ` / ${formatNumber.format(emptyCount)} 段` : ""}`);
         selectedMoves = selected.segments.filter(segment => activity.has(segment[4]));
         const field = $("trip-number");
         field.value = "";
@@ -969,7 +1110,7 @@
         if (playing === value) return;
         playing = value;
         cancelAnimationFrame(frame);
-        setText("play-text", playing ? "暂停" : "播放");
+        setText("play-text", english ? (playing ? "Pause" : "Play") : (playing ? "暂停" : "播放"));
         $("play-toggle").setAttribute("aria-label", $("play-text").textContent);
         $("play-icon").setAttribute("href", playing ? "#icon-pause" : "#icon-play");
         if (!playing) return;
@@ -1016,11 +1157,60 @@
         $("cargo-readout").hidden = $("service-readout").hidden = $("wait-readout").hidden = false;
       }
       if (data.partial) setText("provenance", "EF 跨米制坐标 · 限定时段试算 · 非全周期");
+      if (q2) {
+        setText("crane-assignments-label", "吊运 / 空驶");
+        setText("task-arrival-label", "模型到位");
+        setText("provenance", `区间鲁棒固定派车 · 四档加减速 · 未纳入 ${data.excluded_plans} 炉`);
+        $("q2-controls").hidden = $("q2-live-grid").hidden = false;
+        document.querySelectorAll(".q2-detail").forEach(node => node.hidden = false);
+        setText("q2-gap-readout", `模型最小连续间距 ${data.min_gap.toFixed(2)} m · 低档运动 ${data.gear_events.length} 段`);
+        for (const crane of data.cranes) {
+          const cell = document.createElement("div");
+          cell.className = "q2-live-cell";
+          cell.dataset.crane = crane.id;
+          const label = document.createElement("strong");
+          label.textContent = crane.id;
+          cell.append(label, document.createElement("span"));
+          $("q2-live-grid").append(cell);
+          liveCells.set(crane.id, cell);
+        }
+        for (const [i, event] of data.gear_events.entries()) {
+          const label = `${clock(event.start, true)} · ${event.crane} · ${event.gear} · ${event.kind === "empty" ? "空驶" : "载运"}`;
+          $("gear-event-select").add(new Option(label, i));
+        }
+        $("gear-event-select").disabled = $("jump-gear-event").disabled = !data.gear_events.length;
+        $("processing-case").addEventListener("change", event => {
+          processingCase = event.target.value;
+          paint();
+        });
+        $("jump-gear-event").addEventListener("click", () => {
+          const event = data.gear_events[Number($("gear-event-select").value)];
+          if (!event) return;
+          chooseCrane(event.crane);
+          if (event.start < scopeStart || event.start >= scopeEnd) showScope("day", dayIndex(event.start), event.start);
+          else seek(event.start);
+        });
+      }
+      if (q3) {
+        setText("provenance", `模拟种子 ${data.seed} · 波动放大 ${data.spread} 倍`);
+        $("processing-case-label").hidden = true;
+        $("q3-controls").hidden = $("fault-legend").hidden = $("fault-pause-readout").hidden = false;
+        for (const [i, fault] of faults.entries()) {
+          $("fault-event-select").add(new Option(`${fault.station} · ${clock(Math.max(globalStart, fault.start), true)} 起`, i));
+        }
+        $("fault-event-select").disabled = $("jump-fault").disabled = !faults.length;
+        $("jump-fault").addEventListener("click", () => {
+          const fault = faults[Number($("fault-event-select").value)];
+          if (!fault) return;
+          const start = Math.max(globalStart, fault.start);
+          showScope("day", dayIndex(start), start);
+        });
+      }
       for (const [index, [label]] of data.days.entries()) $("date-select").add(new Option(label, index));
       for (const crane of data.cranes) {
         const count = formatNumber.format(crane.tasks.length);
         const group = crane.group === "small" ? "小车" : "大车";
-        $("crane-select").add(new Option(`${crane.id} · ${group} · ${count} 趟`, crane.id));
+        $("crane-select").add(new Option(english ? `${crane.id} · ${count} trips` : `${crane.id} · ${group} · ${count} 趟`, crane.id));
       }
       $("run-counts").hidden = false;
       $("replay-app").hidden = false;

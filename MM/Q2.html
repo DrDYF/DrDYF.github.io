@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en-US">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
-  <title>Q2 五车鲁棒调度回放</title>
+  <title>Robust Scheduling Replay for Five Cranes</title>
   <style>
     :root {
       color-scheme: light;
@@ -34,7 +34,7 @@
     h2 { font-size: 15px; }
     small { font-size: 12px; }
     button, select, input { font: inherit; color: inherit; }
-    button, select, input[type="number"] {
+    button, select {
       height: 40px;
       border: 1px solid #cbd5ce;
       border-radius: 5px;
@@ -61,24 +61,7 @@
 
     .shell { width: min(100%, 1520px); margin: 0 auto; padding-inline: 28px; }
     .masthead { border-bottom: 1px solid var(--border); background: var(--paper); }
-    .masthead > .shell {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 16px;
-      padding-block: 16px;
-    }
-    .provenance { color: var(--muted); font-size: 12px; }
-    .counts {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      gap: 5px 14px;
-      color: var(--muted);
-      font-size: 12px;
-      font-variant-numeric: tabular-nums;
-    }
-    .counts strong { color: var(--ink); font-size: 15px; }
+    .masthead > .shell { padding-block: 16px; }
     .filters {
       display: flex;
       flex-wrap: wrap;
@@ -88,21 +71,6 @@
     }
     .filters label, .rate, .skip-wait { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
     .filters select, .rate select { color: var(--ink); }
-    .scope {
-      display: inline-flex;
-      gap: 2px;
-      padding: 2px;
-      border: 1px solid #cbd5ce;
-      border-radius: 6px;
-      background: #eef2ee;
-    }
-    .scope button { height: 34px; border: 1px solid transparent; background: transparent; }
-    .scope button[aria-pressed="true"] {
-      background: var(--paper);
-      border-color: #cbd5ce;
-      color: var(--teal);
-    }
-    #date-select { width: 130px; }
     #crane-select { width: min(218px, 70vw); }
     .q2-controls {
       display: flex;
@@ -127,7 +95,7 @@
 
     .workspace {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 273px;
+      grid-template-columns: minmax(0, 1fr) 304px;
       grid-template-areas: "transport transport" "scene details";
       border-block: 1px solid var(--border);
       background: var(--paper);
@@ -141,7 +109,6 @@
       gap: 10px;
       border-bottom: 1px solid var(--border);
     }
-    .orientation { color: var(--muted); font-size: 12px; }
     #rail-scene {
       display: block;
       width: 100%;
@@ -233,12 +200,11 @@
     .swatch.cargo-none { background: #b2bdbe; }
     .swatch.cargo-heavy { background: #ed9c65; }
     .swatch.cargo-empty { background: #6cb5d1; }
-    .swatch.cargo-mixed { background: #b291c9; }
 
     .details { grid-area: details; border-left: 1px solid var(--border); min-width: 0; }
-    .detail-body { padding: 14px 16px; }
+    .detail-body { padding: 18px 16px; }
     .detail-top { display: flex; justify-content: space-between; align-items: center; gap: 7px; }
-    #detail-crane { font-size: 21px; font-variant-numeric: tabular-nums; }
+    #detail-crane { margin: 0; font-size: 22px; font-variant-numeric: tabular-nums; }
     #phase-state {
       display: inline-flex;
       align-items: center;
@@ -249,7 +215,7 @@
       padding: 3px 7px;
       font-size: 12px;
       font-weight: 650;
-      white-space: nowrap;
+      text-align: end;
     }
     #phase-state::before {
       content: "";
@@ -262,25 +228,22 @@
     #phase-state[data-phase="loaded"] { background: var(--orange-light); color: var(--orange); }
     #phase-state[data-phase="pickup"], #phase-state[data-phase="drop"] { background: var(--gold-light); color: var(--gold); }
     #phase-state[data-phase="idle"] { background: #edf0ef; color: var(--muted); }
-    .readout { display: grid; row-gap: 7px; margin-block-start: 12px; }
-    .readout > div { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 6px; align-items: baseline; }
-    .readout dt, .following span, .jump label { color: var(--muted); font-size: 12px; }
+    .readout { display: grid; row-gap: 9px; margin-block-start: 16px; }
+    .readout > div { display: grid; grid-template-columns: 106px minmax(0, 1fr); gap: 6px; align-items: baseline; }
+    .readout dt { color: var(--muted); font-size: 12px; }
     .readout dd { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-    .readout dd.route { font-weight: 650; }
+    .readout dd.route { font-weight: 700; }
     .following {
       display: grid;
-      gap: 2px;
-      margin-block-start: 12px;
-      padding-block-start: 10px;
+      gap: 4px;
+      margin-block-start: 14px;
+      padding-block-start: 12px;
       border-top: 1px solid var(--border);
+      overflow-wrap: anywhere;
       font-variant-numeric: tabular-nums;
     }
-    .following strong { font-size: 13px; font-weight: 600; }
-    .following time { font-size: 12px; color: var(--muted); }
-    .jump { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-block-start: 12px; }
-    .jump input { width: 76px; height: 34px; padding: 0 7px; min-width: 0; }
-    .jump button { height: 34px; padding: 0 9px; font-size: 13px; }
-
+    .following span, .following time { color: var(--muted); font-size: 12px; }
+    .following strong { font-size: 14px; }
     .transport { grid-area: transport; min-width: 0; border-bottom: 1px solid var(--border); padding: 14px 16px 16px; }
     .transport-top {
       display: flex;
@@ -374,7 +337,7 @@
     }
     @media (max-width: 560px) {
       .shell { padding-inline: 12px; }
-      .masthead > .shell { padding-block: 12px; flex-wrap: wrap; gap: 6px; }
+      .masthead > .shell { padding-block: 12px; }
       .filters { padding-block: 12px; gap: 8px 12px; }
       .filters label { gap: 5px; }
       .section-title, .legend, .transport, .detail-body { padding-inline: 10px; }
@@ -385,7 +348,7 @@
       .clock { font-size: 15px; }
     }
     @media (pointer: coarse) {
-      .icon-button, button, select, .scope button, .jump button, .jump input { min-height: 44px; }
+      .icon-button, button, select { min-height: 44px; }
       .skip-wait { min-height: 44px; }
     }
   </style>
@@ -429,93 +392,73 @@
 
   <header class="masthead">
     <div class="shell">
-      <div>
-        <h1>Q2 五车鲁棒调度回放</h1>
-        <p class="provenance" id="provenance">时空网络与冲突图 · EF 跨米制坐标</p>
-      </div>
-      <p class="counts" id="run-counts" hidden>
-        <span>已派 <strong id="assigned-count"></strong> / <span id="eligible-count"></span> 段</span>
-        <span id="heavy-count-label" hidden>重包 <strong id="heavy-count"></strong> 段</span>
-        <span id="return-count-label" hidden>空包回程 <strong id="return-count"></strong> 段</span>
-        <span id="plan-count-label" hidden>完成计划 <strong id="plan-count"></strong> 炉</span>
-        <span>有效未派 <strong id="unassigned-count"></strong> 段</span>
-      </p>
+      <h1>Robust Scheduling Replay for Five Cranes</h1>
     </div>
   </header>
   <main class="shell">
-    <noscript><p>请启用 JavaScript 后打开回放。</p></noscript>
-    <p id="unavailable" hidden role="alert">此文件没有有效的 Q2 回放数据。</p>
+    <noscript><p>Enable JavaScript to view the replay.</p></noscript>
+    <p id="unavailable" hidden role="alert">This file has no valid replay data.</p>
     <div id="replay-app" hidden>
-      <div class="filters" aria-label="回放范围与行车">
-        <div class="scope" role="group" aria-label="回放范围">
-          <button type="button" id="scope-all" aria-pressed="true">全程回放</button>
-          <button type="button" id="scope-day" aria-pressed="false">整日回放</button>
-          <button type="button" id="scope-clip" aria-pressed="false">开场片段</button>
-        </div>
-        <label for="date-select">日期 <select id="date-select"></select></label>
-        <label for="crane-select">行车 <select id="crane-select"></select></label>
+      <div class="filters" aria-label="Crane selection">
+        <label for="crane-select">Crane <select id="crane-select"></select></label>
       </div>
       <div class="q2-controls" id="q2-controls" hidden>
-        <label for="processing-case">工位处理情景
+        <label for="processing-case">Station processing scenario
           <select id="processing-case">
-            <option value="min">最短处理时间</option>
-            <option value="mean" selected>平均处理时间</option>
-            <option value="max">最长处理时间</option>
+            <option value="min">Shortest processing time</option>
+            <option value="mean" selected>Average processing time</option>
+            <option value="max">Longest processing time</option>
           </select>
         </label>
-        <label for="gear-event-select">低档运动
+        <label for="gear-event-select">Low-gear movements
           <select id="gear-event-select"></select>
         </label>
-        <button type="button" id="jump-gear-event">跳转</button>
-        <span class="orientation" id="q2-gap-readout"></span>
+        <button type="button" id="jump-gear-event">Jump</button>
       </div>
-      <div class="q2-live-grid" id="q2-live-grid" aria-label="五车实时运动状态" hidden></div>
+      <div class="q2-live-grid" id="q2-live-grid" aria-label="Live crane motion status" hidden></div>
 
       <div class="workspace">
         <figure class="scene" aria-labelledby="scene-title">
           <figcaption class="section-title">
-            <h2 id="scene-title">轨道俯视图</h2>
-            <span class="orientation">西 ← 轨道方向 → 东</span>
+            <h2 id="scene-title">Track Layout</h2>
           </figcaption>
           <svg id="rail-scene" xmlns="http://www.w3.org/2000/svg" aria-labelledby="rail-title">
-            <title id="rail-title">E、F 轨道、工位和五台行车</title>
+            <title id="rail-title">Tracks E and F, stations, and five cranes</title>
             <g id="rail-structure" aria-hidden="true"></g>
             <g id="station-nodes" aria-hidden="true"></g>
             <line id="move-guide" class="move-guide" aria-hidden="true" visibility="hidden"/>
             <g id="bridges"></g>
           </svg>
-          <ul class="legend" aria-label="行车状态图例" id="phase-legend">
-            <li><i class="swatch" aria-hidden="true"></i>停留 / 对齐</li>
-            <li><i class="swatch empty" aria-hidden="true"></i>空驶</li>
-            <li><i class="swatch loaded" aria-hidden="true"></i>重包载运</li>
-            <li><i class="swatch return" aria-hidden="true"></i>空包回运</li>
-            <li><i class="swatch pickup" aria-hidden="true"></i>拿包 / 放包</li>
+          <ul class="legend" aria-label="Crane status legend" id="phase-legend">
+            <li><i class="swatch" aria-hidden="true"></i>Waiting / grid alignment</li>
+            <li><i class="swatch empty" aria-hidden="true"></i>Empty travel</li>
+            <li><i class="swatch loaded" aria-hidden="true"></i>Full ladle transport</li>
+            <li><i class="swatch return" aria-hidden="true"></i>Empty ladle return</li>
+            <li><i class="swatch pickup" aria-hidden="true"></i>Pickup / drop-off</li>
           </ul>
-          <ul class="legend" aria-label="物品状态图例" id="cargo-legend" hidden>
-            <li><i class="swatch cargo-none" aria-hidden="true"></i>无物品</li>
-            <li><i class="swatch cargo-heavy" aria-hidden="true"></i>重包</li>
-            <li><i class="swatch cargo-empty" aria-hidden="true"></i>空包</li>
-            <li><i class="swatch cargo-mixed" aria-hidden="true"></i>工位重空包并存</li>
-            <li id="cargo-counts"></li>
+          <ul class="legend" aria-label="Ladle status legend" id="cargo-legend" hidden>
+            <li><i class="swatch cargo-none" aria-hidden="true"></i>No ladle</li>
+            <li><i class="swatch cargo-heavy" aria-hidden="true"></i>Full ladle</li>
+            <li><i class="swatch cargo-empty" aria-hidden="true"></i>Empty ladle</li>
           </ul>
         </figure>
 
-        <section class="transport" aria-label="播放控制">
+        <section class="transport" aria-label="Playback controls">
           <div class="transport-top">
             <div class="transport-controls">
               <div class="controls-group">
-                <button type="button" id="prev-task" class="icon-button" title="上一动作" aria-label="上一动作">
+                <button type="button" id="prev-task" class="icon-button" title="Previous action" aria-label="Previous action">
                   <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-back"/></svg>
                 </button>
-                <button type="button" id="play-toggle" class="primary" aria-label="播放">
+                <button type="button" id="play-toggle" class="primary" aria-label="Play">
                   <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use id="play-icon" href="#icon-play"/></svg>
-                  <span id="play-text">播放</span>
+                  <span id="play-text">Play</span>
                 </button>
-                <button type="button" id="next-task" class="icon-button" title="下一动作" aria-label="下一动作">
+                <button type="button" id="next-task" class="icon-button" title="Next action" aria-label="Next action">
                   <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-forward"/></svg>
                 </button>
               </div>
-              <label for="speed-select" class="rate">倍速
+              <label for="speed-select" class="rate">Speed
                 <select id="speed-select">
                   <option value="0.5">0.5×</option>
                   <option value="1">1×</option>
@@ -527,59 +470,42 @@
                   <option value="600">600×</option>
                 </select>
               </label>
-              <label class="skip-wait" title="仅跳过五车均停留的长间隔">
-                <input type="checkbox" id="skip-wait" checked>跳过长等待
+              <label class="skip-wait" title="Skip long waits when all five cranes are idle">
+                <input type="checkbox" id="skip-wait" checked>Skip long waits
               </label>
             </div>
-            <time id="replay-clock" class="clock" aria-label="当前调度时间"></time>
+            <time id="replay-clock" class="clock" aria-label="Current replay time"></time>
           </div>
           <div class="timeline">
-            <label class="sr-only" for="seek">调度时间轴</label>
+            <label class="sr-only" for="seek">Replay timeline</label>
             <input id="seek" type="range" min="0" max="1" step="0.01" value="0">
             <div id="task-marks" class="markers" aria-hidden="true"></div>
             <div id="time-ticks" class="ticks" aria-hidden="true"></div>
           </div>
         </section>
 
-        <aside class="details" aria-labelledby="detail-title">
-          <div class="section-title"><h2 id="detail-title">行车详情</h2></div>
+        <aside class="details" aria-labelledby="detail-crane">
           <div class="detail-body">
             <div class="detail-top">
-              <strong id="detail-crane"></strong>
+              <h2 id="detail-crane"></h2>
               <span id="phase-state"></span>
             </div>
             <dl class="readout">
-              <div><dt>吊运 / 空驶</dt><dd id="crane-assignments"></dd></div>
-              <div><dt>当前位置</dt><dd id="crane-position"></dd></div>
-              <div class="q2-detail" hidden><dt>运动阶段</dt><dd id="motion-phase"></dd></div>
-              <div class="q2-detail" hidden><dt>实时速度</dt><dd id="motion-speed"></dd></div>
-              <div class="q2-detail" hidden><dt>实时加速度</dt><dd id="motion-accel"></dd></div>
-              <div class="q2-detail" hidden><dt>档位 / 上限</dt><dd id="motion-gear"></dd></div>
-              <div class="q2-detail" hidden><dt>车型满档速度</dt><dd id="motion-max"></dd></div>
-              <div id="cargo-readout" hidden><dt>车上物品</dt><dd id="cargo-state"></dd></div>
-              <div><dt>本趟任务</dt><dd id="task-order"></dd></div>
-              <div><dt>炉号</dt><dd id="task-heat"></dd></div>
-              <div><dt>空驶路线</dt><dd id="empty-route" class="route"></dd></div>
-              <div><dt>吊运路线</dt><dd id="task-route" class="route"></dd></div>
-              <div><dt>开始拿包</dt><dd id="task-pickup"></dd></div>
-              <div id="service-readout" hidden><dt>工位处理</dt><dd id="task-processing"></dd></div>
-              <div class="q2-detail" hidden><dt>处理时间区间</dt><dd id="task-processing-bounds"></dd></div>
-              <div id="wait-readout" hidden><dt>额外等待</dt><dd id="task-wait"></dd></div>
-              <div><dt>模型到位</dt><dd id="task-arrival"></dd></div>
-              <div><dt>放包完成</dt><dd id="task-drop"></dd></div>
-              <div><dt>网格结束</dt><dd id="task-end"></dd></div>
+              <div><dt>Total trips</dt><dd id="crane-assignments"></dd></div>
+              <div><dt>Current position</dt><dd id="crane-position"></dd></div>
+              <div id="cargo-readout" hidden><dt>Ladle on crane</dt><dd id="cargo-state"></dd></div>
+              <div><dt>Current trip</dt><dd id="task-order"></dd></div>
+              <div><dt>Route</dt><dd id="task-route" class="route"></dd></div>
+              <div><dt>Pickup start</dt><dd id="task-pickup"></dd></div>
+              <div id="service-readout" hidden><dt>Processing time</dt><dd id="task-processing"></dd></div>
+              <div><dt>Arrival time</dt><dd id="task-arrival"></dd></div>
+              <div><dt>Drop-off complete</dt><dd id="task-drop"></dd></div>
             </dl>
             <div class="following">
-              <span>下一趟</span>
+              <span>Next trip</span>
               <strong id="following-task"></strong>
-              <time id="following-time"></time>
+              <time id="following-time" hidden></time>
             </div>
-            <form id="jump-form" class="jump">
-              <label for="trip-number">车内趟次</label>
-              <input id="trip-number" type="number" inputmode="numeric" min="1" step="1" required>
-              <button id="jump-task" type="submit" title="跳到指定趟次开始拿包的时刻">跳转</button>
-              <button id="jump-return" type="button" hidden>首趟空包</button>
-            </form>
           </div>
         </aside>
       </div>
@@ -601,39 +527,28 @@
       const q2 = data.model === "Q2";
       let processingCase = "mean";
       const caseIndex = {min: 0, mean: 1, max: 2};
-      const phaseNames = {accelerate: "加速", cruise: "匀速", brake: "减速", pickup: "拿包",
-        drop: "放包", grid: "对齐等待", wait: "等待", idle: "结束"};
+      const phaseNames = {accelerate: "Accelerating", cruise: "Cruising", brake: "Braking", pickup: "Pickup",
+        drop: "Drop-off", grid: "Grid wait", wait: "Waiting", idle: "Finished"};
       const liveCells = new Map();
 
-      const dayLength = 86400;
       const epsilon = 0.000001;
       const longWait = 30;
       const svgNamespace = "http://www.w3.org/2000/svg";
-      const [globalStart, globalEnd] = data.range;
-      const stationsAt = new Map();
-      for (const station of data.stations) {
-        const names = stationsAt.get(station.x) ?? [];
-        names.push(station.id, ...(station.aliases ?? []));
-        stationsAt.set(station.x, names);
-      }
+      const [rangeStart, rangeEnd] = data.range;
       const stationNodes = new Map();
       const bridges = new Map();
       const craneById = new Map(data.cranes.map(crane => [crane.id, crane]));
       const coordinates = [...[...data.stations, ...data.cranes].map(mark => mark.x), ...(data.bounds ?? [])];
       const firstX = Math.min(...coordinates);
       const lastX = Math.max(...coordinates);
-      const formatNumber = new Intl.NumberFormat("zh-CN");
-      const states = { wait: "等待", empty: "空驶", grid: "网格对齐",
-        pickup: "拿包", loaded: "载运", drop: "放包", idle: "已到回放终点" };
+      const formatNumber = new Intl.NumberFormat("en-US");
+      const states = { wait: "Waiting", empty: "Empty travel", grid: "Grid alignment",
+        pickup: "Pickup", loaded: "Loaded travel", drop: "Drop-off", idle: "Replay ended" };
       const activity = new Set(["empty", "pickup", "loaded", "drop"]);
       const firstCrane = data.cranes.find(crane => crane.segments[0]?.[4] === "empty") ?? data.cranes[0];
       const workPeriods = mergeWork(data.cranes);
       let selected = firstCrane;
-      let mode = "all";
-      let scopeStart = globalStart;
-      let scopeEnd = globalEnd;
-      let now = scopeStart;
-      let day = dayIndex(now);
+      let now = rangeStart;
       let playing = false;
       let frame = 0;
       let realAnchor = 0;
@@ -646,7 +561,7 @@
       let selectedMoves = [];
 
       function mergeWork(cranes) {
-        // 只有五车全部静止且均未拿放包时才能跳过等待。
+        // Skip waits only when all five cranes are stationary and no pickup or drop-off is in progress.
         const ranges = cranes.flatMap(crane => crane.segments
           .filter(segment => activity.has(segment[4])).map(segment => segment.slice(0, 2)));
         ranges.sort((a, b) => a[0] - b[0]);
@@ -671,10 +586,6 @@
         return low;
       }
 
-      function positionName(position) {
-        return `${stationsAt.get(position)?.join(" / ") ?? "沿轨位置"} (${Number(position.toFixed(2))} m)`;
-      }
-
       function dayIndex(moment) {
         return Math.max(0, bound(data.days, moment, 1, true) - 1);
       }
@@ -684,7 +595,7 @@
       }
 
       function clock(moment, withDate = false, fractions = false) {
-        // 调度时刻没有时区信息，直接用数据里的自然日，不交给浏览器换算。
+        // Use the schedule dates directly because the data has no time zone.
         const [label, midnight] = data.days[dayIndex(moment)];
         const ticks = Math.max(0, Math.floor((moment - midnight) * 100 + 0.00001));
         const seconds = Math.floor(ticks / 100);
@@ -710,7 +621,7 @@
       }
 
       function stateAt(crane, moment) {
-        // 半开区间保证前一段结束的同一刻，不会覆盖恰好开始的新动作。
+        // Half-open intervals let the next action take over at the shared boundary.
         const index = bound(crane.segments, moment, 0, true) - 1;
         if (index < 0) return { x: crane.x, phase: "idle", index: -1, v: 0, a: 0, gear: "none", motion: "idle" };
         const [start, end, x0, x1, phase, taskIndex, v, a, motion, gear, edgeFrom, edgeTo] = crane.segments[index];
@@ -735,22 +646,22 @@
         return index < 0 ? [0, 0, 0] : timeline[index].slice(1);
       }
 
-      function paintFacilities(carried) {
+      function stationLabel(id) {
+        return id.replace(/\u5012\u6e23\u4f4d$/, " Slag Bay");
+      }
+
+      function paintFacilities() {
         if (!data.matrix_plan) return;
-        let material = 0, processing = 0;
         for (const station of data.stations) {
           const [heavy, empty, active] = facilityAt(station.id, now);
           const group = stationNodes.get(station.id);
-          material += heavy + empty;
-          processing += active;
           if (!group) continue;
           group.dataset.cargo = heavy && empty ? "mixed" : heavy ? "heavy" : empty ? "empty" : "none";
           group.dataset.materialCount = String(heavy + empty);
           group.dataset.processingCount = String(active);
           group.querySelector("title").textContent =
-            `${station.id} · ${station.x} m · 重包 ${heavy} / 空包 ${empty} / 处理中 ${active}`;
+            `${stationLabel(station.id)} · ${station.x} m · Full ladles ${heavy} / Empty ladles ${empty} / In process ${active}`;
         }
-        setText("cargo-counts", `工位持包 ${material} · 处理中 ${processing} · 车上 ${carried}`);
       }
 
       function arrangeScene() {
@@ -775,7 +686,7 @@
             element("line", { x1: left - 10, x2: right + 10, y1: y, y2: y, class: "rail" }),
             element("line", { x1: left - 10, x2: left - 10, y1: y - 4, y2: y + 4, class: "rail-end" }),
             element("line", { x1: right + 10, x2: right + 10, y1: y - 4, y2: y + 4, class: "rail-end" }),
-            element("text", { x: 7, y: y + 4, class: "rail-label" }, compact ? name : `${name} 轨`));
+            element("text", { x: 7, y: y + 4, class: "rail-label" }, compact ? name : `${name} Rail`));
         }
 
         const stationLayer = $("station-nodes");
@@ -788,14 +699,14 @@
           const upper = station.side === "E";
           const y = upper ? e : f;
           const x = mapX(station.x);
-          const text = station.aliases?.length ? `${id} / 渡车交接` : id;
+          const text = station.aliases?.length ? `${stationLabel(id)} / Transfer car handoff` : stationLabel(id);
           const span = Math.ceil(measure?.measureText(text).width ?? text.length * 9) + 12;
           const tagX = Math.min(width - span / 2 - 4, Math.max(span / 2 + 4, x));
           const rows = rowEnds[upper ? "E" : "F"];
           let tier = rows.findIndex(end => end + 5 <= tagX - span / 2);
           if (tier < 0) tier = rows.length;
           rows[tier] = tagX + span / 2;
-          // 密集工位错行，端点仍锚在工位自己的轨道坐标。
+          // Stagger crowded labels while keeping their leaders at the station coordinates.
           const tagY = y + (upper ? -1 : 1) * (23 + tier * 24);
           const kind = id.startsWith("CC") ? "caster" : /^(LF|RH)/.test(id) ? "refine" : "converter";
           const group = element("g", { class: "station", "data-kind": kind, "data-station": id });
@@ -815,7 +726,7 @@
         const wheel = Math.max(2, Math.min(8, scale * 0.6));
         for (const [index, crane] of data.cranes.entries()) {
           const group = element("g", { class: "bridge", role: "button", tabindex: 0,
-            "aria-label": `高亮 ${crane.id} 行车`, "data-crane": crane.id });
+            "aria-label": `Select crane ${crane.id}`, "data-crane": crane.id });
           const middle = e + 18 + index * (f - e - 36) / Math.max(1, data.cranes.length - 1);
           const shortId = compact ? `${crane.id.split("#")[0]}#` : crane.id;
           group.append(element("title", {}, crane.id),
@@ -857,68 +768,53 @@
         }
       }
 
+      function taskRoute(task) {
+        if (task.source === "empty_return_ferry_handoff") return "Slag bay → transfer car at the same position";
+        const destination = task.kind === "empty_to_slag" ? "Slag bay" : stationLabel(task.destination);
+        return `${stationLabel(task.origin)} → ${destination}`;
+      }
+
       function paintDetails(active, task) {
         const status = $("phase-state");
         status.dataset.phase = active.phase;
         const ferry = task?.source === "empty_return_ferry_handoff";
-        const slag = task?.kind === "empty_to_slag";
         let phaseText = states[active.phase];
-        if (active.phase === "loaded") phaseText = task?.kind === "heavy" ? "重载吊运" : "空包吊运";
-        if (ferry && active.phase === "pickup") phaseText = "翻渣后拿空包";
-        if (ferry && active.phase === "drop") phaseText = "放上渡车";
+        if (active.phase === "loaded") phaseText = task?.kind === "heavy" ? "Full ladle transport" : "Empty ladle transport";
+        if (ferry && active.phase === "pickup") phaseText = "Empty ladle pickup after slag dumping";
+        if (ferry && active.phase === "drop") phaseText = "Drop-off onto transfer car";
         setText("phase-state", phaseText);
         setText("crane-position", `${active.x.toFixed(2)} m`);
-        setText("task-order", task ? `第 ${active.index + 1} 趟 · ${task.id}` : "—");
-        setText("task-heat", task?.heat || "—");
-        setText("task-route", ferry ? "翻渣位 → 同位渡车" : task
-          ? `${task.origin} → ${slag ? "翻渣位" : task.destination}` : "—");
+        setText("task-order", task ? `Trip ${active.index + 1}` : "—");
+        setText("task-route", task ? taskRoute(task) : "—");
         setText("task-pickup", task ? compactTime(task.pickup) : "—");
         if (data.matrix_plan) {
           const cargo = cargoAt(task, now);
-          setText("cargo-state", {none: "无物品", heavy: "重包", empty: "空包"}[cargo]);
+          setText("cargo-state", {none: "No ladle", heavy: "Full ladle", empty: "Empty ladle"}[cargo]);
           const processing = q2 ? task?.processing_bounds[caseIndex[processingCase]] : task?.processing_s;
-          const queue = q2 ? task?.queue_bounds[caseIndex[processingCase]] : task?.queue_s;
           setText("task-processing", task ? `${Number(processing.toFixed(1))} s` : "—");
-          setText("task-wait", task ? `${Math.round(queue * 10) / 10} s` : "—");
-        }
-        if (q2) {
-          const limit = active.gear === "none" ? 0 : selected.max_speed * parseFloat(active.gear) / 100;
-          setText("motion-phase", phaseNames[active.motion] ?? "—");
-          setText("motion-speed", `${Math.abs(active.v).toFixed(3)} m/s`);
-          setText("motion-accel", `${active.a.toFixed(2)} m/s²`);
-          setText("motion-gear", active.gear === "none" ? "—" : `${active.gear} / ${limit.toFixed(4)} m/s`);
-          setText("motion-max", `${selected.max_speed.toFixed(3)} m/s`);
-          setText("task-processing-bounds", task ? `${task.processing_bounds[0]}–${task.processing_bounds[2]} s` : "—");
         }
         setText("task-arrival", task ? compactTime(task.arrive) : "—");
         setText("task-drop", task ? compactTime(task.finish) : "—");
-        setText("task-end", task ? compactTime(task.end) : "—");
-        setText("empty-route", active.phase === "empty"
-          ? `${positionName(active.x0)} → ${positionName(active.x1)}` : "—");
-        const followingIndex = task ? active.index + 1 : bound(selected.tasks, now, "pickup", true);
+        const followingIndex = bound(selected.tasks, now, "pickup", true);
         const following = selected.tasks[followingIndex];
         setText("following-task", following
-          ? `第 ${followingIndex + 1} 趟 · ${following.origin} → ${following.destination}`
-          : "无后续已派任务");
-        setText("following-time", following ? `${compactTime(following.pickup)} 拿包 · ${following.heat}` : "");
+          ? `Trip ${followingIndex + 1} · ${taskRoute(following)}`
+          : "No more trips");
+        const followingTime = $("following-time");
+        followingTime.hidden = !following;
+        followingTime.textContent = following ? `Pickup at ${compactTime(following.pickup)}` : "";
+        followingTime.dateTime = following ? clock(following.pickup, true).replace(" ", "T") : "";
 
         previousTarget = selectedMoves[bound(selectedMoves, now - epsilon, 0) - 1]?.[0];
         nextTarget = selectedMoves[bound(selectedMoves, now + epsilon, 0, true)]?.[0];
-        if (previousTarget < scopeStart || previousTarget >= scopeEnd) previousTarget = undefined;
-        if (nextTarget < scopeStart || nextTarget >= scopeEnd) nextTarget = undefined;
+        if (previousTarget < rangeStart || previousTarget >= rangeEnd) previousTarget = undefined;
+        if (nextTarget < rangeStart || nextTarget >= rangeEnd) nextTarget = undefined;
         $("prev-task").disabled = previousTarget === undefined;
         $("next-task").disabled = nextTarget === undefined;
       }
 
       function paint() {
-        if (mode === "all") {
-          const currentDay = dayIndex(now);
-          if (day !== currentDay) {
-            day = currentDay;
-            $("date-select").value = String(day);
-          }
-        }
-        let active, carried = 0;
+        let active;
         for (const crane of data.cranes) {
           const state = stateAt(crane, now);
           if (q2) {
@@ -935,24 +831,21 @@
           node.dataset.phase = state.phase;
           const job = crane.tasks[state.index];
           node.dataset.return = String(Boolean(job && job.kind !== "heavy" && state.phase !== "grid"));
-          if (data.matrix_plan) {
-            node.dataset.cargo = cargoAt(job, now);
-            carried += Number(node.dataset.cargo !== "none");
-          }
+          if (data.matrix_plan) node.dataset.cargo = cargoAt(job, now);
           node.dataset.position = String(state.x);
           node.dataset.selected = String(crane === selected);
           node.setAttribute("aria-pressed", node.dataset.selected);
           node.setAttribute("transform", `translate(${mapX(state.x)} 0)`);
         }
-        paintFacilities(carried);
+        paintFacilities();
         const task = selected.tasks[active.index];
         drawAround(active, task);
         paintDetails(active, task);
         const slider = $("seek");
         const fullClock = clock(now, true, true);
-        const total = scopeEnd - scopeStart;
-        slider.value = now >= scopeEnd ? slider.max : (now - scopeStart).toFixed(2);
-        slider.style.setProperty("--progress", `${total ? (now - scopeStart) / total * 100 : 100}%`);
+        const total = rangeEnd - rangeStart;
+        slider.value = now >= rangeEnd ? slider.max : (now - rangeStart).toFixed(2);
+        slider.style.setProperty("--progress", `${total ? (now - rangeStart) / total * 100 : 100}%`);
         slider.setAttribute("aria-valuetext", fullClock);
         setText("replay-clock", fullClock);
         $("replay-clock").dateTime = fullClock.replace(" ", "T");
@@ -962,77 +855,39 @@
       function setMarkers() {
         const strip = $("task-marks");
         const marks = document.createDocumentFragment();
-        const times = mode === "all" ? data.days.map(entry => entry[1]) : selectedMoves.map(entry => entry[0]);
-        for (const t of times) {
-          if (t < scopeStart || t >= scopeEnd) continue;
+        for (const [, t] of data.days) {
+          if (t < rangeStart || t >= rangeEnd) continue;
           const mark = document.createElement("span");
-          mark.style.setProperty("--mark", `${(t - scopeStart) / (scopeEnd - scopeStart) * 100}%`);
+          mark.style.setProperty("--mark", `${(t - rangeStart) / (rangeEnd - rangeStart) * 100}%`);
           marks.append(mark);
         }
         strip.replaceChildren(marks);
       }
 
-      function syncScope() {
-        $("scope-all").setAttribute("aria-pressed", String(mode === "all"));
-        $("scope-clip").setAttribute("aria-pressed", String(mode === "clip"));
-        $("scope-day").setAttribute("aria-pressed", String(mode === "day"));
-        $("date-select").value = String(day);
-        $("seek").max = (Math.ceil((scopeEnd - scopeStart) * 100 - epsilon) / 100).toFixed(2);
+      function initTimeline() {
+        $("seek").max = (Math.ceil((rangeEnd - rangeStart) * 100 - epsilon) / 100).toFixed(2);
         const ticks = $("time-ticks");
-        ticks.replaceChildren();
         for (let i = 0; i <= 4; i++) {
-          const point = scopeStart + (scopeEnd - scopeStart) * i / 4;
+          const point = rangeStart + (rangeEnd - rangeStart) * i / 4;
           const label = document.createElement("span");
-          if (mode === "all") label.textContent = data.days[dayIndex(point)][0].slice(5);
-          else if (mode === "day" && point === data.days[day][1] + dayLength) label.textContent = "24:00";
-          else label.textContent = mode === "day" ? clock(point).slice(0, 5) : clock(point);
+          label.textContent = data.days[dayIndex(point)][0].slice(5);
           ticks.append(label);
         }
         setMarkers();
-        paint();
-      }
-
-      function showScope(nextMode, nextDay, moment) {
-        setPlaying(false);
-        mode = nextMode;
-        if (nextMode === "clip") {
-          scopeStart = q2 ? data.clip_start : globalStart;
-          scopeEnd = Math.min(globalEnd, scopeStart + (q2 ? data.clip_seconds : data.slot * (data.plan_only ? 3 : 1)));
-          day = dayIndex(scopeStart);
-        } else if (nextMode === "all") {
-          scopeStart = globalStart;
-          scopeEnd = globalEnd;
-          day = dayIndex(moment ?? scopeStart);
-        } else {
-          day = nextDay;
-          const midnight = data.days[day][1];
-          scopeStart = Math.max(midnight, globalStart);
-          scopeEnd = Math.min(midnight + dayLength, globalEnd);
-        }
-        now = Math.max(scopeStart, Math.min(moment ?? scopeStart, scopeEnd));
-        syncScope();
       }
 
       function chooseCrane(id) {
         selected = craneById.get(id);
         $("crane-select").value = id;
-        setText("detail-crane", `${id} ${selected.group === "small" ? "小车" : "大车"}`);
-        const emptyCount = q2 ? selected.empty_edges : selected.segments.filter(segment => segment[4] === "empty").length;
-        setText("crane-assignments", `${formatNumber.format(selected.tasks.length)} 趟 / ${formatNumber.format(emptyCount)} 段`);
+        setText("detail-crane", `${id} ${selected.group === "small" ? "Small crane" : "Large crane"}`);
+        setText("crane-assignments", `${formatNumber.format(selected.tasks.length)} trips`);
         selectedMoves = selected.segments.filter(segment => activity.has(segment[4]));
-        const field = $("trip-number");
-        field.value = "";
-        field.disabled = $("jump-task").disabled = selected.tasks.length === 0;
-        field.max = String(Math.max(1, selected.tasks.length));
-        field.placeholder = selected.tasks.length ? `1–${selected.tasks.length}` : "—";
-        $("jump-return").hidden = !selected.tasks.some(task => task.kind !== "heavy");
-        setMarkers();
         paint();
       }
 
       function seek(moment) {
         setPlaying(false);
-        now = Math.max(scopeStart, Math.min(moment, scopeEnd));
+        now = Math.max(rangeStart, Math.min(moment, rangeEnd));
         paint();
       }
 
@@ -1040,11 +895,11 @@
         if (playing === value) return;
         playing = value;
         cancelAnimationFrame(frame);
-        setText("play-text", playing ? "暂停" : "播放");
+        setText("play-text", playing ? "Pause" : "Play");
         $("play-toggle").setAttribute("aria-label", $("play-text").textContent);
         $("play-icon").setAttribute("href", playing ? "#icon-pause" : "#icon-play");
         if (!playing) return;
-        if (now >= scopeEnd) now = scopeStart;
+        if (now >= rangeEnd) now = rangeStart;
         modelAnchor = now;
         realAnchor = performance.now();
         paint();
@@ -1055,43 +910,26 @@
         if (!playing) return;
         if ($("skip-wait").checked) {
           const period = workPeriods[bound(workPeriods, now, 1, true)];
-          const boundary = Math.min(period?.[0] ?? scopeEnd, scopeEnd);
+          const boundary = Math.min(period?.[0] ?? rangeEnd, rangeEnd);
           if (boundary - now > longWait) {
-            // 在后续动作前保留一秒观察时间，同时把播放时钟重锚到跳转处。
+            // Leave one second before the next action and reset the playback clock there.
             modelAnchor = boundary - 1;
             realAnchor = stamp;
           }
         }
-        now = Math.min(scopeEnd, modelAnchor + Math.max(0, stamp - realAnchor) / 1000 * speed);
+        now = Math.min(rangeEnd, modelAnchor + Math.max(0, stamp - realAnchor) / 1000 * speed);
         paint();
-        if (now >= scopeEnd) setPlaying(false);
+        if (now >= rangeEnd) setPlaying(false);
         else frame = requestAnimationFrame(tick);
       }
 
-      setText("assigned-count", formatNumber.format(data.summary.dispatched));
-      setText("eligible-count", formatNumber.format(data.summary.tasks));
-      setText("unassigned-count", formatNumber.format(data.summary.unassigned));
-      if (data.assumed) setText("provenance", "时空网络与冲突图 · EF 跨米制坐标 · 按假设测算");
-      if (data.plan_only) {
-        setText("provenance", "仅出钢计划 · 滚动整数规划 · 按假设测算");
-        setText("heavy-count", formatNumber.format(data.summary.heavy_dispatched));
-        setText("return-count", formatNumber.format(data.summary.light_dispatched));
-        $("heavy-count-label").hidden = $("return-count-label").hidden = false;
-      }
       if (data.matrix_plan) {
-        setText("provenance", `逐炉设施处理矩阵 · 滚动整数规划 · 未纳入 ${data.excluded_plans} 炉`);
-        setText("plan-count", formatNumber.format(data.plan_count));
-        $("plan-count-label").hidden = false;
         $("phase-legend").hidden = true;
         $("cargo-legend").hidden = false;
-        $("cargo-readout").hidden = $("service-readout").hidden = $("wait-readout").hidden = false;
+        $("cargo-readout").hidden = $("service-readout").hidden = false;
       }
-      if (data.partial) setText("provenance", "EF 跨米制坐标 · 限定时段试算 · 非全周期");
       if (q2) {
-        setText("provenance", `区间鲁棒固定派车 · 四档加减速 · 未纳入 ${data.excluded_plans} 炉`);
         $("q2-controls").hidden = $("q2-live-grid").hidden = false;
-        document.querySelectorAll(".q2-detail").forEach(node => node.hidden = false);
-        setText("q2-gap-readout", `模型最小连续间距 ${data.min_gap.toFixed(2)} m · 低档运动 ${data.gear_events.length} 段`);
         for (const crane of data.cranes) {
           const cell = document.createElement("div");
           cell.className = "q2-live-cell";
@@ -1103,7 +941,7 @@
           liveCells.set(crane.id, cell);
         }
         for (const [i, event] of data.gear_events.entries()) {
-          const label = `${clock(event.start, true)} · ${event.crane} · ${event.gear} · ${event.kind === "empty" ? "空驶" : "载运"}`;
+          const label = `${clock(event.start, true)} · ${event.crane} · ${event.gear} · ${event.kind === "empty" ? "Empty travel" : "Loaded travel"}`;
           $("gear-event-select").add(new Option(label, i));
         }
         $("gear-event-select").disabled = $("jump-gear-event").disabled = !data.gear_events.length;
@@ -1115,29 +953,18 @@
           const event = data.gear_events[Number($("gear-event-select").value)];
           if (!event) return;
           chooseCrane(event.crane);
-          if (event.start < scopeStart || event.start >= scopeEnd) showScope("day", dayIndex(event.start), event.start);
-          else seek(event.start);
+          seek(event.start);
         });
       }
-      for (const [index, [label]] of data.days.entries()) $("date-select").add(new Option(label, index));
       for (const crane of data.cranes) {
         const count = formatNumber.format(crane.tasks.length);
-        const group = crane.group === "small" ? "小车" : "大车";
-        $("crane-select").add(new Option(`${crane.id} · ${group} · ${count} 趟`, crane.id));
+        const group = crane.group === "small" ? "Small crane" : "Large crane";
+        $("crane-select").add(new Option(`${crane.id} · ${group} · ${count} trips`, crane.id));
       }
-      $("run-counts").hidden = false;
       $("replay-app").hidden = false;
-      $("scope-all").addEventListener("click", () => {
-        if (mode !== "all") showScope("all", day, now);
-      });
-      $("scope-clip").addEventListener("click", () => showScope("clip", day));
-      $("scope-day").addEventListener("click", () => {
-        if (mode !== "day") showScope("day", dayIndex(now), now);
-      });
-      $("date-select").addEventListener("change", event => showScope("day", Number(event.target.value)));
       $("crane-select").addEventListener("change", event => chooseCrane(event.target.value));
       $("play-toggle").addEventListener("click", () => setPlaying(!playing));
-      $("seek").addEventListener("input", event => seek(scopeStart + Number(event.target.value)));
+      $("seek").addEventListener("input", event => seek(rangeStart + Number(event.target.value)));
       $("prev-task").addEventListener("click", () => seek(previousTarget));
       $("next-task").addEventListener("click", () => seek(nextTarget));
       $("speed-select").addEventListener("change", event => {
@@ -1147,28 +974,14 @@
         }
         speed = Number(event.target.value);
       });
-      $("jump-form").addEventListener("submit", event => {
-        event.preventDefault();
-        const task = selected.tasks[Number($("trip-number").value) - 1];
-        if (!task) return;
-        jumpToTask(task);
-      });
-      $("jump-return").addEventListener("click", () => {
-        const task = selected.tasks.find(task => task.kind !== "heavy");
-        if (task) jumpToTask(task);
-      });
-      function jumpToTask(task) {
-        if (task.pickup < scopeStart || task.pickup >= scopeEnd) showScope("day", dayIndex(task.pickup), task.pickup);
-        else seek(task.pickup);
-      }
       document.addEventListener("visibilitychange", () => {
         if (document.hidden) setPlaying(false);
       });
 
       arrangeScene();
       new ResizeObserver(arrangeScene).observe($("rail-scene"));
+      initTimeline();
       chooseCrane(selected.id);
-      syncScope();
     })();
   </script>
 </body>
